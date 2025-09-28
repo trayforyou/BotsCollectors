@@ -3,29 +3,27 @@ using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Finder))]
-[RequireComponent(typeof(CountVisualizer))]
+[RequireComponent(typeof(Storage))]
 public class Base : MonoBehaviour
 {
     [SerializeField] private LayerMask _targetLayer;
     [SerializeField] private List<Unit> _units = new List<Unit>();
     [SerializeField] private int _timeToResearch = 5;
 
-    private CountVisualizer _countVisualizer;
     private Finder _finder;
+    private Storage _storage;
     private List<Resource> _occupiedResources = new List<Resource>();
-    private List<Unit> _freeUnits = new List<Unit>();
     private List<Resource> _resources = new List<Resource>();
+    private List<Unit> _freeUnits = new List<Unit>();
     private WaitForSeconds _scanDelay;
     private Coroutine _coroutineFind;
     private Coroutine _coroutineTask;
-    private int _resourcesStorage;
 
     private void Awake()
     {
         _scanDelay = new WaitForSeconds(_timeToResearch);
         _finder = GetComponent<Finder>();
-        _countVisualizer = GetComponent<CountVisualizer>();
-        _resourcesStorage = 0;
+        _storage = GetComponent<Storage>();
 
         _freeUnits.AddRange(_units);
     }
@@ -56,12 +54,8 @@ public class Base : MonoBehaviour
 
     public void StockUpResource(Resource resource)
     {
-        resource.Hide();
+        _storage.StockUpResource(resource);
         _occupiedResources.Remove(resource);
-
-        _resourcesStorage++;
-
-        _countVisualizer.ChangeValue(_resourcesStorage);
     }
 
     private IEnumerator Find()
@@ -83,12 +77,9 @@ public class Base : MonoBehaviour
             while (_resources.Count > 0 && _freeUnits.Count > 0)
             {
                 _freeUnits[firstIndex].SetTarget(_resources[firstIndex]);
-
-                if (_occupiedResources.Contains(_resources[firstIndex]) == false)
-                {
-                    TryAddToOccupiedResources(_resources[firstIndex]);
-                    _resources[firstIndex].BecameFree += FreeResource;
-                }
+                _freeUnits[firstIndex].NotTakenCare += SkipResource;
+                TryAddToOccupiedResources(_resources[firstIndex]);
+                
 
                 _resources.RemoveAt(firstIndex);
                 _freeUnits.RemoveAt(firstIndex);
@@ -98,15 +89,19 @@ public class Base : MonoBehaviour
         }
     }
 
+    private void SkipResource(Unit unit, Resource resource)
+    {
+        unit.NotTakenCare -= SkipResource;
+        _occupiedResources.Remove(resource);
+        MakeUnitFree(unit);
+    }
+
     private void AddNewResources(List<Resource> resources)
     {
         foreach (Resource resource in resources)
         {
             if (_resources.Contains(resource) == false && _occupiedResources.Contains(resource) == false)
-            {
-                resource.GotBusy += ExcludeResource;
                 _resources.Add(resource);
-            }
         }
     }
 
@@ -114,24 +109,5 @@ public class Base : MonoBehaviour
     {
         if (_occupiedResources.Contains(resource) == false)
             _occupiedResources.Add(resource);
-    }
-
-    private void FreeResource(Resource resource)
-    {
-        resource.BecameFree -= FreeResource;
-
-            _occupiedResources.Remove(resource);
-
-        if (_resources.Contains(resource) == false)
-            _resources.Add(resource);
-    }
-
-    private void ExcludeResource(Resource resource)
-    {
-        resource.GotBusy -= ExcludeResource;
-
-        _resources.Remove(resource);
-
-        TryAddToOccupiedResources(resource);
     }
 }

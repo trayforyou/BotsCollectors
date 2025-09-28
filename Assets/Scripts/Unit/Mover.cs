@@ -5,21 +5,21 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class Mover : MonoBehaviour
 {
-    [SerializeField] private float _enoughDistance = 0.5f;
     [SerializeField] private float _speed = 5;
 
+    private float _enoughDistance;
     private Rigidbody _rigidbody;
     private Coroutine _coroutine;
     private Vector3 _target;
     private Vector3 _direction;
-    private bool _isNearTarget;
 
-    public event Action Completed;
+    public event Action CameToPlace;
 
     private void Awake()
     {
-        _isNearTarget = false;
         _rigidbody = GetComponent<Rigidbody>();
+
+        _enoughDistance = 1.5f;
     }
 
     public void RunTo(Vector3 target)
@@ -33,25 +33,22 @@ public class Mover : MonoBehaviour
 
     public void ResetState()
     {
+        _rigidbody.velocity = Vector3.zero;
+
         if (_coroutine != null)
             StopCoroutine(_coroutine);
     }
 
     private IEnumerator Run()
     {
-        _isNearTarget = false;
 
-        while (_isNearTarget == false)
+        while (enabled)
         {
             _direction = (_target - transform.position).normalized;
             _rigidbody.AddForce(_direction * _speed);
 
             if (transform.position.IsEnoughClose(_target, _enoughDistance))
-            {
-                _isNearTarget = true;
-
-                Completed?.Invoke();
-            }
+                CameToPlace?.Invoke();
 
             yield return null;
         }

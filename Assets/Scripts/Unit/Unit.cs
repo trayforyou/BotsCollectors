@@ -1,120 +1,95 @@
+using System;
+using System.Runtime.InteropServices.WindowsRuntime;
 using UnityEngine;
 
 [RequireComponent(typeof(Mover))]
+[RequireComponent(typeof(Collector))]
 public class Unit : MonoBehaviour
 {
     [SerializeField] private Base _base;
-    [SerializeField] private float _luggageHeight = 1.5f;
 
-    private Resource _luggageResource;
     private Resource _targetResource;
     private Mover _mover;
-    private Vector3 _underPosition;
+    private Collector _collector;
     private bool _isBased;
+
+    public event Action<Unit,Resource> NotTakenCare;
 
     public bool IsBased => _isBased;
 
     private void Awake()
     {
-        _luggageResource = null;
-        _underPosition = Vector3.up * _luggageHeight;
         _mover = GetComponent<Mover>();
+        _collector = GetComponent<Collector>();
     }
 
-    private void OnTriggerEnter(Collider collider) =>
-        CheckOnBase(collider);
+    private void OnTriggerEnter(Collider collider)
+    {
+        if (TryGetBase(collider))
+            StayOnBase();
+    }
 
-    private void OnTriggerExit(Collider collider) =>
-        CheckFromBase(collider);
-
-    private void OnCollisionEnter(Collision collision) =>
-        CheckOnResource(collision);
+    private void OnTriggerExit(Collider collider)
+    {
+        if (TryGetBase(collider))
+            GoFromBase();
+    }
 
     public void SetTarget(Resource resource)
     {
         _targetResource = resource;
+        _collector.SetTarget(resource);
 
-        _targetResource.GotBusy += ResetState;
-        _mover.Completed += GoBase;
+        _collector.Taked += GoBase;
+        _mover.CameToPlace += ReturnResourceTask;
 
         _mover.RunTo(resource.transform.position);
     }
 
     public void GoBase()
     {
-        _mover.Completed -= GoBase;
+        _collector.Taked -= GoBase;
+        _mover.CameToPlace -= ResetState;
+        _collector.Stacked += ResetState;
 
         _mover.RunTo(_base.transform.position);
     }
 
+    private void ReturnResourceTask()
+    {
+        _mover.CameToPlace -= ReturnResourceTask;
+        NotTakenCare?.Invoke(this,_targetResource);
+    }
+
     private void ResetState()
     {
+        _collector.Stacked -= ResetState;
+        _mover.CameToPlace -= ResetState;
+
         _mover.ResetState();
         _targetResource = null;
         _base.MakeUnitFree(this);
     }
 
-    private void ResetState(Resource resource)
-    {
-        if (resource != null)
-            resource.GotBusy -= ResetState;
-
-        ResetState();
-    }
-
-    private void CheckFromBase(Collider collider)
+    private bool TryGetBase(Collider collider)
     {
         if (collider.gameObject.TryGetComponent<Base>(out _))
-        {
-            _isBased = false;
+            return true;
 
-            if (_targetResource == null)
-                GoBase();
-        }
+        return false;
     }
 
-    private void CheckOnBase(Collider collider)
+    private void GoFromBase()
     {
-        if (collider.gameObject.TryGetComponent<Base>(out _))
-        {
-            _isBased = true;
+        _isBased = false;
 
-            if (_luggageResource != null)
-            {
-                _base.StockUpResource(_luggageResource);
-                _luggageResource = null;
-                ResetState(_targetResource);
-            }
-        }
-    }
-
-    private void CheckOnResource(Collision collision)
-    {
-        if (collision.gameObject.TryGetComponent(out Resource resource) && _luggageResource == null)
-            TakeResource(resource);
-    }
-
-    private void TakeResource(Resource resource)
-    {
-        if (_targetResource != resource)
-            _targetResource.Free();
-
-        _targetResource.GotBusy -= ResetState;
-
-        if (_isBased)
-        {
-            _base.StockUpResource(resource);
-            ResetState(_targetResource);
-            resource.Take();
-        }
-        else
-        {
-            _luggageResource = resource;
-            resource.transform.SetParent(transform, true);
-            resource.transform.localPosition = _underPosition;
-            resource.Freeze();
-            resource.Take();
+        if (_targetResource == null)
             GoBase();
-        }
+    }
+
+    private void StayOnBase()
+    {
+        _isBased = true;
+        _collector.TryStockUp();
     }
 }
