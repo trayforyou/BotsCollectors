@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 
-public class Spawner : MonoBehaviour
+public class ResourceSpawner : MonoBehaviour
 {
     [SerializeField] private List<SpawnPoint> _spawnpoints = new List<SpawnPoint>();
     [SerializeField] private int _countResources = 5;

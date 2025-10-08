@@ -1,113 +1,160 @@
 using System.Collections;
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 
-[RequireComponent(typeof(Finder))]
 [RequireComponent(typeof(Storage))]
-public class Base : MonoBehaviour
+public class Base : MonoBehaviour, INotInteroperable
 {
-    [SerializeField] private LayerMask _targetLayer;
     [SerializeField] private List<Unit> _units = new List<Unit>();
-    [SerializeField] private int _timeToResearch = 5;
+    [SerializeField] private ResourcesHub _resourcesHub;
+    [SerializeField] private SpawnPoint _unitSpawnpoint;
+    [SerializeField] private UnitSpawner _spawner;
+    [SerializeField] private float _delay;
 
-    private Finder _finder;
+    private bool _isReadyForBuild;
+    private int _unitCost;
+    private int _baseCost;
+    private Flag _flag;
     private Storage _storage;
-    private List<Resource> _occupiedResources = new List<Resource>();
-    private List<Resource> _resources = new List<Resource>();
-    private List<Unit> _freeUnits = new List<Unit>();
-    private WaitForSeconds _scanDelay;
-    private Coroutine _coroutineFind;
-    private Coroutine _coroutineTask;
+    private Coroutine _coroutine;
+    private Unit _unitForBuild;
+
+    public bool IsFlag => _flag != null;
 
     private void Awake()
     {
-        _scanDelay = new WaitForSeconds(_timeToResearch);
-        _finder = GetComponent<Finder>();
+        _unitForBuild = null;
+        _isReadyForBuild = false;
+        _flag = null;
+        _unitCost = 3;
+        _baseCost = 5;
         _storage = GetComponent<Storage>();
-
-        _freeUnits.AddRange(_units);
+        ActivateTaskGiver();
     }
 
     private void OnEnable()
     {
-        _coroutineFind = StartCoroutine(Find());
-        _coroutineTask = StartCoroutine(GiveTask());
+        _storage.ResourceoLongerAvailable += ReleaseResource;
+        _storage.ValueChanged += TrySpendResources;
     }
 
     private void OnDisable()
     {
-        if (_coroutineFind != null)
-            StopCoroutine(_coroutineFind);
+        if(_coroutine != null)
+            StopCoroutine( _coroutine );
 
-        if (_coroutineTask != null)
-            StopCoroutine(_coroutineTask);
+        _storage.ResourceoLongerAvailable -= ReleaseResource;
+        _storage.ValueChanged -= TrySpendResources;
     }
 
-    public void MakeUnitFree(Unit unit)
-    {
-        if (_freeUnits.Contains(unit) == false)
-            _freeUnits.Add(unit);
-
-        if (_resources.Count == 0)
-            unit.GoBase();
-    }
-
-    public void StockUpResource(Resource resource)
-    {
+    public void StockUpResource(Resource resource) =>
         _storage.StockUpResource(resource);
-        _occupiedResources.Remove(resource);
+
+    public void SetFlag(Flag flag)
+    {
+        if (_flag != null)
+            _flag.Hide();
+
+        _flag = flag;
     }
 
-    private IEnumerator Find()
+    public void SetFirstUnit(Unit unit)
     {
-        while (enabled)
-        {
-            AddNewResources(_finder.FindResource(_targetLayer.value));
+        if (_units.Count == 0)
+            _units.Add(unit);
+    }
 
-            yield return _scanDelay;
+    public void SetParameters(UnitSpawner unitSpawner, ResourcesHub resourcesHub)
+    {
+        _spawner = unitSpawner;
+        _resourcesHub = resourcesHub;
+    }
+
+    private void TrySpendResources(int value)
+    {
+        if (TryBuyBase(value) == false)
+            TryBuyUnit(value);
+    }
+
+    private void TryBuyUnit(int value)
+    {
+        if (value >= _unitCost)
+        {
+            _storage.TakeResource(_unitCost);
+            Unit tempUnit = _spawner.Create(_unitSpawnpoint);
+            _units.Add(tempUnit);
+            tempUnit.SetBase(this);
         }
     }
 
-    private IEnumerator GiveTask()
+    private bool TryBuyBase(int value)
     {
-        int firstIndex = 0;
-
-        while (enabled)
+        if (_flag != null && _isReadyForBuild == false)
         {
-            while (_resources.Count > 0 && _freeUnits.Count > 0)
+            if (value >= _baseCost)
             {
-                _freeUnits[firstIndex].SetTarget(_resources[firstIndex]);
-                _freeUnits[firstIndex].NotTakenCare += SkipResource;
-                TryAddToOccupiedResources(_resources[firstIndex]);
-                
-
-                _resources.RemoveAt(firstIndex);
-                _freeUnits.RemoveAt(firstIndex);
+                _storage.TakeResource(_baseCost);
+                _isReadyForBuild = true;
             }
 
-            yield return null;
+            return true;
         }
+
+        return false;
     }
 
-    private void SkipResource(Unit unit, Resource resource)
+    private void ReleaseResource(Resource resource) =>
+        _resourcesHub.ReleaseResource(resource);
+
+    private void ActivateTaskGiver()
     {
-        unit.NotTakenCare -= SkipResource;
-        _occupiedResources.Remove(resource);
-        MakeUnitFree(unit);
+        if (_coroutine == null)
+            _coroutine = StartCoroutine(GiveAllTask());
     }
 
-    private void AddNewResources(List<Resource> resources)
+    private IEnumerator GiveAllTask()
     {
-        foreach (Resource resource in resources)
+        Resource tempResource;
+        WaitForSeconds delay = new WaitForSeconds(_delay);
+
+        while (enabled)
         {
-            if (_resources.Contains(resource) == false && _occupiedResources.Contains(resource) == false)
-                _resources.Add(resource);
-        }
-    }
+            foreach (Unit unit in _units)
+            {
+                if (unit.IsFree)
+                {
+                    if (_isReadyForBuild && _units.Count > 1)
+                    {
+                        _unitForBuild = unit;
 
-    private void TryAddToOccupiedResources(Resource resource)
-    {
-        if (_occupiedResources.Contains(resource) == false)
-            _occupiedResources.Add(resource);
+                        break;
+                    }
+                    else if (_resourcesHub.IsEmpty == false)
+                    {
+                        tempResource = _resourcesHub.GetResource();
+
+                        if (tempResource == null)
+                            break;
+
+                        unit.SetTarget(tempResource);
+                    }
+                }
+            }
+
+            if (_unitForBuild != null)
+            {
+                _units.Remove(_unitForBuild);
+
+                Builder tempBuilder = _unitForBuild.GetOrAddComponent<Builder>();
+                tempBuilder.SetFlag(_flag);
+
+                _flag = null;
+                _isReadyForBuild = false;
+                _unitForBuild = null;
+            }
+
+            yield return delay;
+        }
     }
 }

@@ -22,9 +22,19 @@ public class Collector : MonoBehaviour
         _unit = GetComponent<Unit>();
     }
 
-    private void OnTriggerEnter(Collider collider)
-    {
+    private void OnTriggerEnter(Collider collider) => 
         TryGetResource(collider);
+
+    public void SetTarget(Resource resource) =>
+        _targetResource = resource;
+   
+    public void SetBase(Base newBase) => 
+        _base = newBase;
+
+    public void TryStockUp()
+    {
+        if (_luggageResource != null)
+            StockUpResource();
     }
 
     private void TryGetResource(Collider collider)
@@ -33,16 +43,7 @@ public class Collector : MonoBehaviour
             TakeResource(resource);
     }
 
-    public void SetTarget(Resource resource) =>
-        _targetResource = resource;
-
-    public void TryStockUp()
-    {
-        if (_luggageResource != null)
-            StockUpResource();
-    }
-
-    public void StockUpResource()
+    private void StockUpResource()
     {
         _base.StockUpResource(_luggageResource);
         Stacked?.Invoke();

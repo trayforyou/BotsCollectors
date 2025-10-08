@@ -1,91 +1,96 @@
-using System;
-using System.Runtime.InteropServices.WindowsRuntime;
 using UnityEngine;
 
 [RequireComponent(typeof(Mover))]
 [RequireComponent(typeof(Collector))]
+[RequireComponent(typeof(CollisionHandler))]
 public class Unit : MonoBehaviour
 {
     [SerializeField] private Base _base;
 
-    private Resource _targetResource;
     private Mover _mover;
     private Collector _collector;
+    private CollisionHandler _collisionHandler;
     private bool _isBased;
-
-    public event Action<Unit,Resource> NotTakenCare;
+    private bool _isFree;
 
     public bool IsBased => _isBased;
+    public bool IsFree => _isFree;
 
     private void Awake()
     {
+        _isFree = true;
+        _collisionHandler = GetComponent<CollisionHandler>();
         _mover = GetComponent<Mover>();
         _collector = GetComponent<Collector>();
     }
 
-    private void OnTriggerEnter(Collider collider)
+    private void OnEnable()
     {
-        if (TryGetBase(collider))
-            StayOnBase();
+        _collisionHandler.OutTriggered += GoOut;
+        _collisionHandler.OnTriggered += GoIn;
     }
 
-    private void OnTriggerExit(Collider collider)
+    private void OnDisable()
     {
-        if (TryGetBase(collider))
-            GoFromBase();
+        _collisionHandler.OutTriggered -= GoOut;
+        _collisionHandler.OnTriggered -= GoIn; 
+    }
+
+    public void ClearBase() =>
+        _base = null;
+
+    public void SetBase(Base newBase)
+    {
+        _base = newBase;
+        _collector.SetBase(newBase);
     }
 
     public void SetTarget(Resource resource)
     {
-        _targetResource = resource;
-        _collector.SetTarget(resource);
-
+        _collector.SetTarget((Resource)resource);
         _collector.Taked += GoBase;
-        _mover.CameToPlace += ReturnResourceTask;
-
-        _mover.RunTo(resource.transform.position);
+        _isFree = false;
+        _mover.RunTo(resource.transform);
     }
 
     public void GoBase()
     {
         _collector.Taked -= GoBase;
-        _mover.CameToPlace -= ResetState;
         _collector.Stacked += ResetState;
 
-        _mover.RunTo(_base.transform.position);
+        _mover.RunTo(_base.transform);
     }
 
-    private void ReturnResourceTask()
+    private void GoIn(Collider collider)
     {
-        _mover.CameToPlace -= ReturnResourceTask;
-        NotTakenCare?.Invoke(this,_targetResource);
+        if (TryGetBase(collider))
+            StayOnBase();
+    }
+
+    private void GoOut(Collider collider)
+    {
+        if (TryGetBase(collider))
+            GoFromBase();
     }
 
     private void ResetState()
     {
         _collector.Stacked -= ResetState;
-        _mover.CameToPlace -= ResetState;
 
         _mover.ResetState();
-        _targetResource = null;
-        _base.MakeUnitFree(this);
+        _isFree = true;
     }
 
     private bool TryGetBase(Collider collider)
     {
-        if (collider.gameObject.TryGetComponent<Base>(out _))
+        if (collider.gameObject.TryGetComponent(out Base collisionBase) && collisionBase == _base)
             return true;
 
         return false;
     }
 
-    private void GoFromBase()
-    {
+    private void GoFromBase() =>
         _isBased = false;
-
-        if (_targetResource == null)
-            GoBase();
-    }
 
     private void StayOnBase()
     {

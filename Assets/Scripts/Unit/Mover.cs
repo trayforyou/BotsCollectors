@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using UnityEngine;
 
@@ -7,24 +6,17 @@ public class Mover : MonoBehaviour
 {
     [SerializeField] private float _speed = 5;
 
-    private float _enoughDistance;
-    private Rigidbody _rigidbody;
-    private Coroutine _coroutine;
-    private Vector3 _target;
-    private Vector3 _direction;
+    [SerializeField] private Rigidbody _rigidbody;
+    [SerializeField] private Coroutine _coroutine;
+    [SerializeField] private Transform _target;
+    [SerializeField] private Vector3 _direction;
 
-    public event Action CameToPlace;
-
-    private void Awake()
-    {
+    private void Awake() =>
         _rigidbody = GetComponent<Rigidbody>();
 
-        _enoughDistance = 1.5f;
-    }
-
-    public void RunTo(Vector3 target)
+    public void RunTo(Transform transform)
     {
-        _target = target;
+        _target = transform;
 
         ResetState();
 
@@ -41,14 +33,10 @@ public class Mover : MonoBehaviour
 
     private IEnumerator Run()
     {
-
         while (enabled)
         {
-            _direction = (_target - transform.position).normalized;
+            _direction = (_target.position - transform.position).normalized;
             _rigidbody.AddForce(_direction * _speed);
-
-            if (transform.position.IsEnoughClose(_target, _enoughDistance))
-                CameToPlace?.Invoke();
 
             yield return null;
         }
