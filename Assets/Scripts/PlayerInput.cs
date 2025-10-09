@@ -4,13 +4,12 @@ using UnityEngine;
 
 public class PlayerInput : MonoBehaviour
 {
-    private Ray _ray;
-    private float _delay;
     private Coroutine _coroutine;
     private WaitForSeconds _wait;
+    private float _delay;
 
-    public event Action<Ray> MouseClicked;
-    public event Action<Ray> RayChanged;
+    public event Action<Vector3> MouseClicked;
+    public event Action<Vector3> MousePositionChanged;
 
     private void Awake()
     {
@@ -21,23 +20,19 @@ public class PlayerInput : MonoBehaviour
     private void Update()
     {
         if (Input.GetMouseButtonDown(0))
-        {
-            _ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-
-            MouseClicked?.Invoke(_ray);
-        }
+            MouseClicked?.Invoke(Input.mousePosition);
     }
 
-    public void RefreshRay(bool isEnableRefreshing)
+    public void RefreshMousePosition(bool isEnableRefreshing)
     {
         if (_coroutine != null)
             StopCoroutine(_coroutine);
 
         if (isEnableRefreshing)
-            _coroutine = StartCoroutine(StartRefreshingRay());
+            _coroutine = StartCoroutine(StartRefreshingPosition());
     }
 
-    private IEnumerator StartRefreshingRay()
+    private IEnumerator StartRefreshingPosition()
     {
         Vector3 oldMousePosition = Input.mousePosition;
 
@@ -46,9 +41,7 @@ public class PlayerInput : MonoBehaviour
             if (Input.mousePosition != oldMousePosition)
             {
                 oldMousePosition = Input.mousePosition;
-                _ray = Camera.main.ScreenPointToRay(oldMousePosition);
-
-                RayChanged?.Invoke(_ray);
+                MousePositionChanged?.Invoke(oldMousePosition);
             }
 
             yield return _wait;

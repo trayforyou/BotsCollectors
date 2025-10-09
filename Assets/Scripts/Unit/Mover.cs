@@ -6,10 +6,10 @@ public class Mover : MonoBehaviour
 {
     [SerializeField] private float _speed = 5;
 
-    [SerializeField] private Rigidbody _rigidbody;
-    [SerializeField] private Coroutine _coroutine;
-    [SerializeField] private Transform _target;
-    [SerializeField] private Vector3 _direction;
+    private Rigidbody _rigidbody;
+    private Coroutine _coroutine;
+    private Transform _target;
+    private Vector3 _direction;
 
     private void Awake() =>
         _rigidbody = GetComponent<Rigidbody>();

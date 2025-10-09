@@ -1,9 +1,11 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
 
 [RequireComponent(typeof(Storage))]
+[RequireComponent(typeof(Scanner))]
 public class Base : MonoBehaviour, INotInteroperable
 {
     [SerializeField] private List<Unit> _units = new List<Unit>();
@@ -15,60 +17,77 @@ public class Base : MonoBehaviour, INotInteroperable
     private bool _isReadyForBuild;
     private int _unitCost;
     private int _baseCost;
-    private Flag _flag;
+    private BasePreview _basePreview;
     private Storage _storage;
+    private Scanner _scanner;
     private Coroutine _coroutine;
+    private Builder _currentBuilder;
     private Unit _unitForBuild;
 
-    public bool IsFlag => _flag != null;
+    public event Action<Base> SentBuilder;
+
+    public bool IsHaveBasePreview => _basePreview != null;
 
     private void Awake()
     {
+        _storage = GetComponent<Storage>();
+        _scanner = GetComponent<Scanner>();
+
         _unitForBuild = null;
         _isReadyForBuild = false;
-        _flag = null;
+        _basePreview = null;
+
         _unitCost = 3;
         _baseCost = 5;
-        _storage = GetComponent<Storage>();
+
         ActivateTaskGiver();
     }
 
     private void OnEnable()
     {
-        _storage.ResourceoLongerAvailable += ReleaseResource;
         _storage.ValueChanged += TrySpendResources;
     }
 
     private void OnDisable()
     {
-        if(_coroutine != null)
-            StopCoroutine( _coroutine );
+        if (_coroutine != null)
+            StopCoroutine(_coroutine);
 
-        _storage.ResourceoLongerAvailable -= ReleaseResource;
         _storage.ValueChanged -= TrySpendResources;
     }
 
     public void StockUpResource(Resource resource) =>
         _storage.StockUpResource(resource);
 
-    public void SetFlag(Flag flag)
-    {
-        if (_flag != null)
-            _flag.Hide();
+    public BasePreview GetBasePreview() =>
+        _basePreview;
 
-        _flag = flag;
-    }
+    public void SetTargetForBuild(BasePreview basePreview) =>
+        _basePreview = basePreview;
 
     public void SetFirstUnit(Unit unit)
     {
         if (_units.Count == 0)
+        {
             _units.Add(unit);
+            unit.SetBase(this);
+        }
     }
 
-    public void SetParameters(UnitSpawner unitSpawner, ResourcesHub resourcesHub)
+    public void SetParameters(UnitSpawner unitSpawner, ResourcesHub resourcesHub, Unit unit)
     {
         _spawner = unitSpawner;
         _resourcesHub = resourcesHub;
+
+        SetFirstUnit(unit);
+    }
+
+    public Builder GetBuilder()
+    {
+        Builder tempBuilder = _currentBuilder;
+        _currentBuilder = null;
+
+        return tempBuilder;
     }
 
     private void TrySpendResources(int value)
@@ -90,7 +109,7 @@ public class Base : MonoBehaviour, INotInteroperable
 
     private bool TryBuyBase(int value)
     {
-        if (_flag != null && _isReadyForBuild == false)
+        if (_basePreview != null && _isReadyForBuild == false)
         {
             if (value >= _baseCost)
             {
@@ -104,8 +123,19 @@ public class Base : MonoBehaviour, INotInteroperable
         return false;
     }
 
-    private void ReleaseResource(Resource resource) =>
-        _resourcesHub.ReleaseResource(resource);
+    private void SendBuilder()
+    {
+        _units.Remove(_unitForBuild);
+
+        _currentBuilder = _unitForBuild.GetOrAddComponent<Builder>();
+        _currentBuilder.SetTarget(_basePreview);
+
+        _basePreview = null;
+        _isReadyForBuild = false;
+        _unitForBuild = null;
+
+        SentBuilder?.Invoke(this);
+    }
 
     private void ActivateTaskGiver()
     {
@@ -130,9 +160,9 @@ public class Base : MonoBehaviour, INotInteroperable
 
                         break;
                     }
-                    else if (_resourcesHub.IsEmpty == false)
+                    else
                     {
-                        tempResource = _resourcesHub.GetResource();
+                        tempResource = TakeResource();
 
                         if (tempResource == null)
                             break;
@@ -143,18 +173,27 @@ public class Base : MonoBehaviour, INotInteroperable
             }
 
             if (_unitForBuild != null)
-            {
-                _units.Remove(_unitForBuild);
-
-                Builder tempBuilder = _unitForBuild.GetOrAddComponent<Builder>();
-                tempBuilder.SetFlag(_flag);
-
-                _flag = null;
-                _isReadyForBuild = false;
-                _unitForBuild = null;
-            }
+                SendBuilder();
 
             yield return delay;
         }
+    }
+
+    private Resource TakeResource()
+    {
+        Resource tempResource = null;
+        bool CanTake = false;
+
+        while (CanTake == false)
+        {
+            tempResource = _scanner.GetResource();
+
+            if (tempResource == null)
+                return null;
+
+            CanTake = _resourcesHub.TryOccupy(tempResource);
+        }
+
+        return tempResource;
     }
 }

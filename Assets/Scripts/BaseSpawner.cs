@@ -1,120 +1,61 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 
 [RequireComponent(typeof(PlayerInput))]
 public class BaseSpawner : MonoBehaviour
 {
-    [SerializeField] private BasePreview _basePreviewPrefab;
     [SerializeField] private Base _basePrefab;
-    [SerializeField] private Flag _flagPrefab;
+    [SerializeField] private BasePreview _basePreview;
     [SerializeField] private ResourcesHub _resourcesHub;
     [SerializeField] private UnitSpawner _unitSpawner;
-    [SerializeField] private LayerMask _layerGround;
-    [SerializeField] private LayerMask _layerBase;
-    [SerializeField] private int _maxFlagPoolSize = 10;
-    [SerializeField] private int _flagPoolSize = 5;
+    [SerializeField] private int _maxPoolSize = 10;
+    [SerializeField] private int _poolSize = 5;
 
-    private BasePreview _basePreview;
-    private PlayerInput _playerInput;
-    private float _rayDistance;
-    private RaycastHit _hit;
-    private ObjectPool<Flag> _flagPool;
-
-    [SerializeField] private Base _targetBase;
+    private HashSet<Builder> _builders = new HashSet<Builder>();
+    private ObjectPool<BasePreview> _poolPreview;
 
     private void Awake()
     {
-        _flagPool = new ObjectPool<Flag>
+        _poolPreview = new ObjectPool<BasePreview>
               (
-            createFunc: () => Instantiate(_flagPrefab),
-            actionOnGet: flag => GetNewFlag(flag),
-            actionOnRelease: flag => ReleaseFlag(flag),
-            actionOnDestroy: flag => Destroy(flag.gameObject),
+            createFunc: () => Instantiate(_basePreview),
+            actionOnGet: basePreview => basePreview.gameObject.SetActive(true),
+            actionOnRelease: basePreview => basePreview.gameObject.SetActive(false),
+            actionOnDestroy: basePreview => Destroy(basePreview.gameObject),
             collectionCheck: true,
-            defaultCapacity: _flagPoolSize,
-            maxSize: _maxFlagPoolSize
+            defaultCapacity: _poolSize,
+            maxSize: _maxPoolSize
             );
-        _targetBase = null;
-        _playerInput = GetComponent<PlayerInput>();
-        _basePreview = Instantiate(_basePreviewPrefab);
-        _rayDistance = 200;
-
-        _basePreview.gameObject.SetActive(false);
     }
 
-    private void OnEnable()
+    public BasePreview GetBasePreview() =>
+        _poolPreview.Get();
+
+    public void AddBuilder(Builder builder)
     {
-        _playerInput.MouseClicked += TrySetFlag;
-        _playerInput.RayChanged += ReplaceBasePreview;
+        _builders.Add(builder);
+        builder.CameToPlace += GetParametrsForNewBase;
     }
 
-    private void OnDisable()
+    private void GetParametrsForNewBase(Builder builder)
     {
-        _playerInput.MouseClicked -= TrySetFlag;
-        _playerInput.RayChanged -= ReplaceBasePreview;
+        builder.CameToPlace -= GetParametrsForNewBase;
+
+        BasePreview basePreview = builder.GetBasePreview();
+        Unit unit = builder.GetUnit();
+
+        builder.ResetParametrs();
+
+        Create(basePreview, unit);
     }
 
-    private void TrySetFlag(Ray ray)
+    private void Create(BasePreview basePreview, Unit unit)
     {
-        if (_targetBase != null && _basePreview.CanBuild)
-        {
-            Flag tempFlag = _flagPool.Get();
-            tempFlag.transform.position = _hit.point;
+        Base tempBase = Instantiate(_basePrefab, basePreview.transform.position, Quaternion.identity);
 
-            _targetBase.SetFlag(tempFlag);
-            _playerInput.RefreshRay(false);
+        _poolPreview.Release(basePreview);
 
-            ResetState();
-        }
-
-        if (Physics.Raycast(ray, out _hit, _rayDistance, _layerBase.value))
-            TrySetTargetBase();
-    }
-
-    private void ResetState()
-    {
-        _targetBase = null;
-        _basePreview.gameObject.SetActive(false);
-    }
-
-    private void GetNewFlag(Flag flag)
-    {
-        flag.gameObject.SetActive(true);
-
-        flag.Hided += _flagPool.Release;
-        flag.ChangingOnBase += SpawnNewBase;
-    }
-
-    private void ReleaseFlag(Flag flag)
-    {
-        flag.Hided -= _flagPool.Release;
-        flag.ChangingOnBase -= SpawnNewBase;
-
-        flag.gameObject.SetActive(false);
-    }
-
-    private void SpawnNewBase(Flag flag)
-    {
-        flag.ChangingOnBase -= SpawnNewBase;
-
-        Base tempBase = Instantiate(_basePrefab, flag.transform.position, Quaternion.identity);
-
-        tempBase.SetParameters(_unitSpawner, _resourcesHub);
-        flag.TransferBase(tempBase);
-    }
-
-    private void TrySetTargetBase()
-    {
-        if (_hit.collider.TryGetComponent(out _targetBase))
-        {
-            _playerInput.RefreshRay(true);
-            _basePreview.gameObject.SetActive(true);
-        }
-    }
-
-    private void ReplaceBasePreview(Ray ray)
-    {
-        if (Physics.Raycast(ray, out _hit, _rayDistance, _layerGround.value))
-            _basePreview.transform.position = _hit.point;
+        tempBase.SetParameters(_unitSpawner, _resourcesHub, unit);
     }
 }

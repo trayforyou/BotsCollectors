@@ -151,7 +151,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 255c93b8f250bab4db2217d69519e802, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _speed: 11
+  _speed: 7
   _rigidbody: {fileID: 0}
   _target: {fileID: 0}
   _direction: {x: 0, y: 0, z: 0}

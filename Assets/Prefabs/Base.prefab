@@ -118,6 +118,7 @@ GameObject:
   - component: {fileID: 4304748748396446887}
   - component: {fileID: 6980493140484312363}
   - component: {fileID: 7633909353949727900}
+  - component: {fileID: 5574524296626214689}
   m_Layer: 9
   m_Name: Base
   m_TagString: Untagged
@@ -283,6 +284,22 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &5574524296626214689
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8642799917641714409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f42352ad633c4540977b2c28ef0caf5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _searchArea: {x: 60, y: 1, z: 60}
+  _targetLayer:
+    serializedVersion: 2
+    m_Bits: 64
 --- !u!1 &8903461603125078375
 GameObject:
   m_ObjectHideFlags: 0

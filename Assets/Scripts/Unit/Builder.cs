@@ -1,49 +1,54 @@
+using System;
 using UnityEngine;
 
+[RequireComponent(typeof(CollisionHandler))]
 [RequireComponent(typeof(Unit))]
 [RequireComponent(typeof(Mover))]
-[RequireComponent(typeof(CollisionHandler))]
 public class Builder : MonoBehaviour
 {
-    private Unit _unit;
     private CollisionHandler _collisionHandler;
+    private BasePreview _target;
     private Mover _mover;
-    private Flag _targetFlag;
+    private Unit _unit;
+
+    public event Action<Builder> CameToPlace;
 
     private void Awake()
     {
-        _targetFlag = null;
+        _target = null;
         _collisionHandler = GetComponent<CollisionHandler>();
         _unit = GetComponent<Unit>();
         _mover = GetComponent<Mover>();
     }
 
-    public void SetFlag(Flag flag)
+    public void SetTarget(BasePreview basePreview)
     {
-        if(_targetFlag == null)
+        if(_target == null)
         {
-            _targetFlag = flag;
+            _target = basePreview;
             _unit.ClearBase();
 
-            _collisionHandler.OnTriggered += TryBuildBase;
-            _targetFlag.ChangedOnBase += SetNewBase;
+            _collisionHandler.Triggered += TryBuildBase;
 
-            _mover.RunTo(flag.transform);
+            _mover.RunTo(_target.transform);
         }
+    }
+
+    public BasePreview GetBasePreview() =>
+        _target;
+
+    public Unit GetUnit() =>
+        _unit;
+
+    public void ResetParametrs()
+    {
+        _collisionHandler.Triggered -= TryBuildBase;
+        _target = null;
     }
 
     private void TryBuildBase(Collider collider)
     {
-        if (collider.TryGetComponent(out Flag flag) && flag == _targetFlag)
-            flag.ChangeOnBase();
-    }
-
-    private void SetNewBase(Base newBase)
-    {
-        _collisionHandler.OnTriggered -= TryBuildBase;
-        _targetFlag.ChangedOnBase -= SetNewBase;
-        _unit.SetBase(newBase);
-        newBase.SetFirstUnit(_unit);
-        _targetFlag = null;
+        if (collider.TryGetComponent(out BasePreview basePreview) && basePreview == _target)
+            CameToPlace?.Invoke(this);
     }
 }

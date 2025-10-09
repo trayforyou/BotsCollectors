@@ -1,62 +1,35 @@
-using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
-[RequireComponent(typeof(Scaner))]
 public class ResourcesHub : MonoBehaviour
 {
-    [SerializeField] private float _scanDelay;
-
-    private Coroutine _coroutineFind;
-    private Scaner _scaner;
-    private HashSet<Resource> _occupiedResources = new HashSet<Resource>();
     private HashSet<Resource> _resources = new HashSet<Resource>();
 
-    public bool IsEmpty => _resources.Count == 0;
+    private void OnDisable() => 
+        UnsubscribeAll();
 
-    private void Awake() => 
-        _scaner = GetComponent<Scaner>();
-
-    private void OnEnable() => 
-        _coroutineFind = StartCoroutine(AddNewResources());
-
-    private void OnDisable()
+    public bool TryOccupy(Resource resource)
     {
-        if (_coroutineFind != null)
-            StopCoroutine(_coroutineFind);
-    }
-
-    public Resource GetResource() =>
-        OccupyFirstResource();
-
-    public void ReleaseResource(Resource resource) =>
-        _occupiedResources.Remove(resource);
-
-    private Resource OccupyFirstResource()
-    {
-        Resource tempResource = _resources.FirstOrDefault();
-
-        if (tempResource != null)
+        if (_resources.Contains(resource) == false)
         {
-            _resources.Remove(tempResource);
-            _occupiedResources.Add(tempResource);
+            resource.Hided += RemoveResource;
+            _resources.Add(resource);
+
+            return true;
         }
 
-        return tempResource;
+        return false;
     }
 
-    private IEnumerator AddNewResources()
+    private void RemoveResource(Resource resource)
     {
-        WaitForSeconds wait = new WaitForSeconds(_scanDelay);
+        resource.Hided -= RemoveResource;
+        _resources.Remove(resource);
+    }
 
-        while (enabled)
-        {
-            _resources.UnionWith(_scaner.FindResource());
-            _resources.ExceptWith(_occupiedResources);
-
-            yield return wait;
-        }
+    private void UnsubscribeAll()
+    {
+        foreach (Resource resource in _resources)
+            resource.Hided -= RemoveResource;
     }
 }

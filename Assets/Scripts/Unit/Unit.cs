@@ -26,14 +26,14 @@ public class Unit : MonoBehaviour
 
     private void OnEnable()
     {
-        _collisionHandler.OutTriggered += GoOut;
-        _collisionHandler.OnTriggered += GoIn;
+        _collisionHandler.TriggeredOut += GoOut;
+        _collisionHandler.Triggered += GoIn;
     }
 
     private void OnDisable()
     {
-        _collisionHandler.OutTriggered -= GoOut;
-        _collisionHandler.OnTriggered -= GoIn; 
+        _collisionHandler.TriggeredOut -= GoOut;
+        _collisionHandler.Triggered -= GoIn; 
     }
 
     public void ClearBase() =>
@@ -47,7 +47,7 @@ public class Unit : MonoBehaviour
 
     public void SetTarget(Resource resource)
     {
-        _collector.SetTarget((Resource)resource);
+        _collector.SetTarget(resource);
         _collector.Taked += GoBase;
         _isFree = false;
         _mover.RunTo(resource.transform);

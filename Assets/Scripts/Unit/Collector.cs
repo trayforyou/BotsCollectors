@@ -2,11 +2,13 @@ using System;
 using UnityEngine;
 
 [RequireComponent(typeof(Unit))]
+[RequireComponent(typeof(CollisionHandler))]
 public class Collector : MonoBehaviour
 {
     [SerializeField] private Base _base;
     [SerializeField] private float _luggageHeight = 1.5f;
 
+    private CollisionHandler _collisionHandler;
     private Resource _luggageResource;
     private Resource _targetResource;
     private Vector3 _underPosition;
@@ -20,10 +22,14 @@ public class Collector : MonoBehaviour
         _luggageResource = null;
         _underPosition = Vector3.up * _luggageHeight;
         _unit = GetComponent<Unit>();
+        _collisionHandler = GetComponent<CollisionHandler>();
     }
 
-    private void OnTriggerEnter(Collider collider) => 
-        TryGetResource(collider);
+    private void OnEnable() => 
+        _collisionHandler.Triggered += TryGetResource;
+
+    private void OnDisable() => 
+        _collisionHandler.Triggered -= TryGetResource;
 
     public void SetTarget(Resource resource) =>
         _targetResource = resource;

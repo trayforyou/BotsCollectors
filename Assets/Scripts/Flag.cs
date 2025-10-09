@@ -1,21 +1,15 @@
 using System;
 using UnityEngine;
 
-public class Flag : MonoBehaviour, ITargetable
+[RequireComponent(typeof(ColorChanger))]
+public class Flag : MonoBehaviour 
 {
-    public event Action<Flag> Hided;
-    public event Action<Flag> ChangingOnBase;
-    public event Action<Base> ChangedOnBase;
+    public event Action<Collider> TriggeredExit;
+    public event Action<Collider> TriggeredEnter;
 
-    public void Hide() =>
-        Hided?.Invoke(this);
+    private void OnTriggerEnter(Collider collider) =>
+        TriggeredEnter?.Invoke(collider);
 
-    public void ChangeOnBase() =>
-        ChangingOnBase?.Invoke(this);
-
-    public void TransferBase(Base tempBase)
-    {
-        ChangedOnBase?.Invoke(tempBase);
-        Hide();
-    }
+    private void OnTriggerExit(Collider collider) =>
+       TriggeredExit?.Invoke(collider);
 }
